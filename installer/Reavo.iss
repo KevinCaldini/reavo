@@ -1,4 +1,4 @@
-; Instalador do Reavo (Inno Setup 6)
+﻿; Instalador do Reavo (Inno Setup 6)
 ; Compilar: ISCC.exe installer\Reavo.iss  (espera release\Reavo-<versão>\Reavo.exe)
 
 #define AppName "Reavo"
@@ -53,7 +53,7 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\Reavo.exe"; Comment: "Recupe
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Reavo.exe"; Tasks: desktopicon
 
 [Run]
-Filename: "{app}\Reavo.exe"; Description: "Abrir o Reavo agora"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Reavo.exe"; Description: "Abrir o Reavo agora"; Flags: shellexec nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{localappdata}\Temp\RecuperadorDisco_previa"
