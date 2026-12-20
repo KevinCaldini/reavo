@@ -140,7 +140,7 @@ public static class ReleaseHistory
 {
     public static IReadOnlyList<VersionNote> Notes { get; } = new[]
     {
-        new VersionNote("0.1.2", "Em teste", new[]
+        new VersionNote("0.1.2", "20/12/2026", new[]
         {
             "Nova tela de Configurações, com deslize como as outras telas.",
             "Procurar atualizações no GitHub e instalar a versão nova direto pelo Reavo.",

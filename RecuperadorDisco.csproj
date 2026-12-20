@@ -12,7 +12,7 @@
     <StartupObject>RecuperadorDisco.EntryPoint</StartupObject>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
-    <Version>0.1.1</Version>
+    <Version>0.1.2</Version>
     <Product>Reavo</Product>
     <AssemblyTitle>Reavo</AssemblyTitle>
     <ApplicationIcon>Assets\reavo.ico</ApplicationIcon>
