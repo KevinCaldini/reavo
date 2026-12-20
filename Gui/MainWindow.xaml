@@ -1,0 +1,622 @@
+﻿<Window x:Class="RecuperadorDisco.Gui.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:gui="clr-namespace:RecuperadorDisco.Gui"
+        Title="Reavo" Icon="/RecuperadorDisco;component/Assets/reavo.ico" Width="1180" Height="760" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterScreen" FontFamily="{StaticResource Font.Text}" FontSize="14"
+        Foreground="{DynamicResource Brush.Text}" UseLayoutRounding="True" SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="40" ResizeBorderThickness="6" GlassFrameThickness="-1" CornerRadius="0" UseAeroCaptionButtons="False" />
+    </WindowChrome.WindowChrome>
+    <Window.Resources>
+        <gui:BoolToVisibilityConverter x:Key="Visible" />
+        <gui:BoolToVisibilityConverter x:Key="Hidden" Invert="True" />
+        <gui:ToneToBrushConverter x:Key="ToneFg" />
+        <gui:ToneToBrushConverter x:Key="ToneBg" Background="True" />
+        <gui:ToneToBrushConverter x:Key="TintBg" Background="True" Tint="True" />
+        <gui:ToneToBrushConverter x:Key="TintFg" Tint="True" />
+
+        <Style x:Key="SectionLabel" TargetType="TextBlock" BasedOn="{StaticResource Text.BodyStrong}">
+            <Setter Property="Margin" Value="0,0,0,8" />
+        </Style>
+
+        <Style x:Key="Badge" TargetType="Border">
+            <Setter Property="CornerRadius" Value="10" />
+            <Setter Property="Padding" Value="8,1" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="HorizontalAlignment" Value="Left" />
+        </Style>
+    </Window.Resources>
+
+    <Grid x:Name="Root" Focusable="True" FocusVisualStyle="{x:Null}" Background="Transparent">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="40" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <!-- ===== Barra de título: botões próprios, iguais com e sem Mica (os do sistema ficam ocultos) ===== -->
+        <StackPanel Grid.Row="0" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top" Panel.ZIndex="1">
+            <Button Style="{StaticResource Button.Caption}" Content="&#xE921;" ToolTip="Minimizar" Click="Minimize_Click" />
+            <Button x:Name="MaxButton" Style="{StaticResource Button.Caption}" Content="&#xE922;" ToolTip="Maximizar" Click="Maximize_Click" />
+            <Button Style="{StaticResource Button.CaptionClose}" Content="&#xE8BB;" ToolTip="Fechar" Click="Close_Click" />
+        </StackPanel>
+        <Grid Grid.Row="0" Margin="16,0,146,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Image Source="/RecuperadorDisco;component/Assets/reavo_64.png" Width="18" Height="18" Margin="0,0,10,0"
+                       RenderOptions.BitmapScalingMode="HighQuality" VerticalAlignment="Center" />
+                <TextBlock Text="Reavo" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Text}" />
+                <Border Style="{StaticResource Badge}" Margin="10,0,0,0" Background="{DynamicResource Brush.SuccessBg}"
+                        ToolTip="A unidade de origem é aberta só para leitura. Nada é gravado nela, a menos que você escolha um destino na própria unidade.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Text="&#xE72E;" FontSize="11" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Success}" Margin="0,0,5,0" />
+                        <TextBlock Text="Somente leitura na origem" FontSize="11" Style="{StaticResource Text.Caption}" Foreground="{DynamicResource Brush.Success}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+            <Button x:Name="ThemeButton" Style="{StaticResource Button.Icon}" HorizontalAlignment="Right" Content="&#xE713;"
+                    WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Configurações" Click="ThemeButton_Click">
+                <Button.ContextMenu>
+                    <ContextMenu x:Name="ThemeMenu">
+                        <MenuItem Header="Tema: automático" Tag="Automatico" Click="ThemeItem_Click" />
+                        <MenuItem Header="Tema: claro" Tag="Claro" Click="ThemeItem_Click" />
+                        <MenuItem Header="Tema: escuro" Tag="Escuro" Click="ThemeItem_Click" />
+                    </ContextMenu>
+                </Button.ContextMenu>
+            </Button>
+        </Grid>
+
+        <Grid Grid.Row="1" ClipToBounds="True">
+
+            <!-- ===================================================== -->
+            <!-- Página 1: unidades, segurança e modo de análise        -->
+            <!-- ===================================================== -->
+            <Grid x:Name="HomePage" Margin="32,8,32,24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Text="Recuperar arquivos apagados" Style="{StaticResource Text.Title}" />
+
+                <!-- Faixa de segurança -->
+                <StackPanel Grid.Row="1" Margin="0,16,0,0">
+                    <Border Style="{StaticResource InfoBar}" Background="{DynamicResource Brush.DangerBg}" Margin="0,0,0,8"
+                            Visibility="{Binding IsAdmin, Converter={StaticResource Hidden}}">
+                        <DockPanel>
+                            <TextBlock Text="&#xEA39;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,12,0" />
+                            <TextBlock Style="{StaticResource Text.Base}" TextWrapping="Wrap"
+                                       Text="É preciso abrir como administrador para ler a unidade diretamente. Feche e abra de novo com o botão direito → Executar como administrador." />
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource InfoBar}" Background="{DynamicResource Brush.WarningBg}" Margin="0,0,0,8"
+                            Visibility="{Binding SelectedDriveWarning, Converter={x:Static gui:NullToVisibility.Instance}}">
+                        <DockPanel>
+                            <TextBlock Text="&#xE7BA;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Warning}" Margin="0,0,12,0" />
+                            <TextBlock Style="{StaticResource Text.Base}" TextWrapping="Wrap" Text="{Binding SelectedDriveWarning}" />
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource InfoBar}" Background="{DynamicResource Brush.DangerBg}" Margin="0,0,0,8"
+                            Visibility="{Binding HasHomeMessage, Converter={StaticResource Visible}}">
+                        <DockPanel>
+                            <TextBlock Text="&#xE783;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Danger}" Margin="0,0,12,0" />
+                            <TextBlock Style="{StaticResource Text.Base}" TextWrapping="Wrap" Text="{Binding HomeMessage}" />
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+
+                <Grid Grid.Row="2" Margin="0,8,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="320" />
+                        <ColumnDefinition Width="24" />
+                        <ColumnDefinition Width="1.15*" />
+                    </Grid.ColumnDefinitions>
+
+                    <!-- Unidades -->
+                    <Border Style="{StaticResource Card}" Padding="0">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card.Header}" Padding="16,6,8,6">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Style="{StaticResource Button.Icon}" Content="&#xE72C;" ToolTip="Atualizar a lista de unidades"
+                                        Click="Refresh_Click" />
+                                <Border Style="{StaticResource StepChip}"><TextBlock Text="1" Style="{StaticResource Text.StepNumber}" /></Border>
+                                <TextBlock Text="Unidade de origem" Style="{StaticResource Text.Section}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <Border Padding="0,4">
+                            <ListBox ItemsSource="{Binding Drives}" SelectedItem="{Binding SelectedDrive}">
+                                <ListBox.ItemContainerStyle>
+                                    <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListItem}">
+                                        <Setter Property="IsEnabled" Value="{Binding Supported}" />
+                                        <Setter Property="Padding" Value="12,10" />
+                                    </Style>
+                                </ListBox.ItemContainerStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate DataType="gui:DriveEntry">
+                                        <Grid>
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="40" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Glyph}" FontSize="22" Style="{StaticResource Text.Icon}" HorizontalAlignment="Left"
+                                                       Foreground="{DynamicResource Brush.TextSecondary}" />
+                                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                <TextBlock Text="{Binding Title}" Style="{StaticResource Text.Base}" />
+                                                <TextBlock Text="{Binding Details}" Style="{StaticResource Text.Caption}" />
+                                            </StackPanel>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                        </Border>
+                    </DockPanel>
+                    </Border>
+
+                    <!-- Modo de análise -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="0">
+                    <DockPanel>
+                        <Border DockPanel.Dock="Top" Style="{StaticResource Card.Header}" Padding="16,6,8,6">
+                            <DockPanel MinHeight="32">
+                                <Border Style="{StaticResource StepChip}"><TextBlock Text="2" Style="{StaticResource Text.StepNumber}" /></Border>
+                                <TextBlock Text="Tipo de análise" Style="{StaticResource Text.Section}" VerticalAlignment="Center" />
+                            </DockPanel>
+                        </Border>
+                        <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="12,12,12,4">
+                            <ItemsControl ItemsSource="{Binding ScanModes}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate DataType="gui:ScanMode">
+                                        <RadioButton Style="{StaticResource OptionCard}" GroupName="ScanMode" Checked="Mode_Checked"
+                                                     IsChecked="{Binding IsSelected}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                </Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource Text.BodyStrong}" />
+                                                    <TextBlock Text="{Binding Description}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,3,0,0" />
+                                                </StackPanel>
+                                                <TextBlock Grid.Column="1" Text="{Binding Glyph}" FontSize="20" Style="{StaticResource Text.Icon}" Margin="12,0,0,0"
+                                                           Foreground="{DynamicResource Brush.TextSecondary}" VerticalAlignment="Top" />
+                                            </Grid>
+                                        </RadioButton>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </DockPanel>
+                    </Border>
+                </Grid>
+
+                <DockPanel Grid.Row="3" Margin="0,16,0,0" LastChildFill="False">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Accent}" Padding="20,6" IsEnabled="{Binding CanStartScan}"
+                            Click="StartScan_Click">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="&#xE721;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.OnAccent}" FontSize="14" Margin="0,0,8,0" />
+                            <TextBlock Text="Analisar" />
+                        </StackPanel>
+                    </Button>
+                </DockPanel>
+            </Grid>
+
+            <!-- ===================================================== -->
+            <!-- Página 2: progresso (análise e recuperação)            -->
+            <!-- ===================================================== -->
+            <Grid x:Name="ProgressPage" Visibility="Collapsed">
+                <Border Style="{StaticResource Card}" Width="620" VerticalAlignment="Center" Padding="28,24">
+                    <StackPanel>
+                        <TextBlock Text="{Binding ProgressTitle}" Style="{StaticResource Text.Subtitle}" />
+                        <TextBlock Text="{Binding VolumeSummary}" Style="{StaticResource Text.Caption}" Margin="0,4,0,0" />
+                        <ProgressBar Margin="0,24,0,0" Maximum="100" Value="{Binding ProgressValue, Mode=OneWay}" IsIndeterminate="{Binding ProgressIndeterminate}" />
+                        <DockPanel Margin="0,14,0,0">
+                            <TextBlock DockPanel.Dock="Right" Style="{StaticResource Text.Secondary}"
+                                       Text="{Binding ProgressValue, StringFormat={}{0:0}%}"
+                                       Visibility="{Binding ProgressIndeterminate, Converter={StaticResource Hidden}}" />
+                            <TextBlock Text="{Binding ProgressStatus}" Style="{StaticResource Text.BodyStrong}" />
+                        </DockPanel>
+                        <TextBlock Text="{Binding ProgressDetail}" Style="{StaticResource Text.Caption}" Margin="0,4,0,0" />
+                        <Button HorizontalAlignment="Right" Margin="0,24,0,0" Click="Cancel_Click" Content="Cancelar"
+                                ToolTip="Para com segurança e mostra o que já foi encontrado ou gravado." />
+                    </StackPanel>
+                </Border>
+            </Grid>
+
+            <!-- ===================================================== -->
+            <!-- Página 3: resultados                                   -->
+            <!-- ===================================================== -->
+            <!-- Layout: cabeçalho em cartão (largura total); à esquerda o cartão principal (ferramentas, lista,
+                 destino); à direita os detalhes e, embaixo, o cartão de ação com o botão Recuperar. -->
+            <Grid x:Name="ResultsPage" Visibility="Collapsed" Margin="20,4,20,20">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
+                <!-- Cabeçalho -->
+                <Border Style="{StaticResource Card}" Padding="8,10,12,10">
+                    <DockPanel>
+                        <Button Style="{StaticResource Button.Icon}" Content="&#xE72B;" ToolTip="Voltar para as unidades" Click="Home_Click"
+                                Margin="0,0,8,0" VerticalAlignment="Center" />
+
+                        <StackPanel VerticalAlignment="Center">
+                            <TextBlock Text="{Binding ResultsHeadline}" Style="{StaticResource Text.Subtitle}" FontSize="18" />
+                            <TextBlock Text="{Binding VolumeSummary}" Style="{StaticResource Text.Caption}" Margin="0,2,0,0" />
+                        </StackPanel>
+                    </DockPanel>
+                </Border>
+
+                <StackPanel Grid.Row="1">
+                    <Border Style="{StaticResource InfoBar}" Background="{DynamicResource Brush.InfoBg}" Margin="0,10,0,0"
+                            Visibility="{Binding HasResultsNote, Converter={StaticResource Visible}}">
+                        <DockPanel>
+                            <TextBlock Text="&#xE946;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Accent}" Margin="0,0,12,0" VerticalAlignment="Top" />
+                            <TextBlock Text="{Binding ResultsNote}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" />
+                        </DockPanel>
+                    </Border>
+                    <Border Style="{StaticResource InfoBar}" Background="{DynamicResource Brush.WarningBg}" Margin="0,10,0,0"
+                            Visibility="{Binding IsStale, Converter={StaticResource Visible}}">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Content="Analisar de novo" Click="Rescan_Click" />
+                            <TextBlock Text="&#xE7BA;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.Warning}" Margin="0,0,12,0" />
+                            <TextBlock Style="{StaticResource Text.Base}" TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Text="Foram gravados arquivos na própria unidade de origem. Analise de novo antes de recuperar mais." />
+                        </DockPanel>
+                    </Border>
+                </StackPanel>
+
+                <Grid Grid.Row="2" Margin="0,12,0,0">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="12" />
+                        <ColumnDefinition Width="320" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="12" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
+                    <!-- ============ Cartão principal ============ -->
+                    <Border Grid.RowSpan="3" Style="{StaticResource Card}" Padding="0">
+                        <DockPanel>
+                            <!-- Ferramentas -->
+                            <Grid DockPanel.Dock="Top" Margin="12,12,12,10">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" MaxWidth="380" />
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" MinWidth="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding SearchText, UpdateSourceTrigger=PropertyChanged, Delay=150}" gui:Ui.Placeholder="Buscar por nome ou pasta" />
+                                <ComboBox Grid.Column="1" Width="170" Margin="8,0,0,0" ItemsSource="{x:Static gui:MainViewModel.Categories}"
+                                          SelectedIndex="{Binding CategoryIndex}" />
+                                <Button Grid.Column="3" Style="{StaticResource Button.Ghost}" Click="SelectionMenu_Click" Padding="10,6">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE762;" Style="{StaticResource Text.Icon}" FontSize="14" Margin="0,0,8,0" />
+                                        <TextBlock Text="Seleção" />
+                                        <TextBlock Text="&#xE70D;" Style="{StaticResource Text.Icon}" FontSize="10" Margin="10,1,0,0"
+                                                   Foreground="{DynamicResource Brush.TextSecondary}" />
+                                    </StackPanel>
+                                    <Button.ContextMenu>
+                                        <ContextMenu>
+                                            <MenuItem Header="Marcar recuperáveis" Click="CheckAll_Click">
+                                                <MenuItem.Icon><TextBlock Text="&#xE73A;" Style="{StaticResource Text.Icon}" FontSize="14" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="Desmarcar" Click="UncheckAll_Click">
+                                                <MenuItem.Icon><TextBlock Text="&#xE739;" Style="{StaticResource Text.Icon}" FontSize="14" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator />
+                                            <MenuItem Header="Selecionar só recuperáveis" Click="SelectRecoverable_Click">
+                                                <MenuItem.Icon><TextBlock Text="&#xE8FB;" Style="{StaticResource Text.Icon}" FontSize="14" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <MenuItem Header="Selecionar só novos achados" Click="SelectNew_Click">
+                                                <MenuItem.Icon><TextBlock Text="&#xE734;" Style="{StaticResource Text.Icon}" FontSize="14" /></MenuItem.Icon>
+                                            </MenuItem>
+                                            <Separator />
+                                            <MenuItem Header="Mostrar só recuperáveis" IsCheckable="True" IsChecked="{Binding OnlyRecoverable}" />
+                                            <MenuItem Header="Mostrar só novos achados" IsCheckable="True" IsChecked="{Binding OnlyNew}" />
+                                        </ContextMenu>
+                                    </Button.ContextMenu>
+                                </Button>
+                            </Grid>
+
+                            <!-- Destino (rodapé do cartão) -->
+                            <StackPanel DockPanel.Dock="Bottom">
+                                <Border Style="{StaticResource Divider.Horizontal}" Margin="12,0" />
+                                <Grid Margin="12,10,12,12">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="12" />
+                                        <ColumnDefinition Width="Auto" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <!-- Linha 1: título + situação do destino | opção de pastas. Linha 2: campo + pasta | nome repetido. -->
+                                    <!-- Título e situação no mesmo TextBlock: ficam na mesma linha de base, mesmo com tamanhos diferentes. -->
+                                    <TextBlock Margin="2,0,0,6" VerticalAlignment="Center" Style="{StaticResource Text.Base}" TextTrimming="CharacterEllipsis"
+                                               ToolTip="{Binding DestinationText}">
+                                        <Run Text="Salvar em" FontSize="13" FontWeight="SemiBold" /><Run Text="    " FontSize="12" /><Run
+                                             Text="{Binding DestinationText, Mode=OneWay}" FontSize="12"
+                                             Foreground="{Binding DestinationTone, Converter={StaticResource ToneFg}}" />
+                                    </TextBlock>
+                                    <CheckBox Grid.Column="2" Style="{StaticResource CheckBox.Compact}" Content="Recriar as pastas de origem" IsChecked="{Binding KeepFolders}" FontSize="13" Margin="0,0,0,6" VerticalAlignment="Center"
+                                              ToolTip="Grava cada arquivo do índice na pasta em que ele estava, evitando que arquivos de pastas diferentes com o mesmo nome se misturem." />
+                                    <DockPanel Grid.Row="1">
+                                        <Button DockPanel.Dock="Right" Style="{StaticResource Button.Field}" Content="&#xE838;" ToolTip="Escolher pasta"
+                                                Margin="6,0,0,0" Click="Browse_Click" />
+                                        <TextBox MinHeight="34" Text="{Binding Destination, UpdateSourceTrigger=PropertyChanged, Delay=400}"
+                                                 ToolTip="{Binding Destination}" gui:Ui.Placeholder="Pasta em outro disco ou pendrive" />
+                                    </DockPanel>
+                                    <ComboBox Grid.Row="1" Grid.Column="2" Width="260" Height="34" ItemsSource="{x:Static gui:MainViewModel.ConflictOptions}"
+                                              SelectedIndex="{Binding ConflictIndex}"
+                                              ToolTip="O que fazer quando já existe um arquivo com o mesmo nome no destino. Tudo fica registrado no relatório .txt." />
+                                    <TextBlock Grid.Row="2" Grid.ColumnSpan="3" Text="{Binding CloudWarning}" FontSize="12" Margin="2,8,0,0"
+                                               Style="{StaticResource Text.Base}" Foreground="{DynamicResource Brush.Warning}" TextWrapping="Wrap" TextTrimming="None"
+                                               Visibility="{Binding HasCloudWarning, Converter={StaticResource Visible}}" />
+                                </Grid>
+                            </StackPanel>
+
+                            <!-- Lista -->
+                            <Grid>
+                                <Border Style="{StaticResource Divider.Horizontal}" VerticalAlignment="Top" Margin="12,0" />
+                                <ListBox x:Name="ResultsList" ItemsSource="{Binding Items}" SelectedItem="{Binding SelectedItem}" Margin="0,4,0,4"
+                                         SelectionChanged="ResultsList_SelectionChanged">
+                                    <ListBox.ItemContainerStyle>
+                                        <Style TargetType="ListBoxItem" BasedOn="{StaticResource ListItem}">
+                                            <Setter Property="Padding" Value="10,6" />
+                                        </Style>
+                                    </ListBox.ItemContainerStyle>
+                                    <ListBox.ItemTemplate>
+                                        <DataTemplate DataType="gui:ResultItem">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions>
+                                                    <ColumnDefinition Width="24" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="24" />
+                                                    <ColumnDefinition Width="12" />
+                                                    <ColumnDefinition Width="*" />
+                                                    <ColumnDefinition Width="Auto" />
+                                                    <ColumnDefinition Width="80" />
+                                                </Grid.ColumnDefinitions>
+                                                <!-- Caixa e ícone com o mesmo tamanho e centro: ficam alinhados entre si e com o texto. -->
+                                                <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding Selectable}" Width="20" Height="20"
+                                                          HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Glyph}" FontSize="18" Style="{StaticResource Text.Icon}"
+                                                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                           Foreground="{Binding GlyphTone, Converter={StaticResource ToneFg}}" />
+                                                <StackPanel Grid.Column="4" VerticalAlignment="Center" Margin="0,0,12,0">
+                                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Base}" />
+                                                    <TextBlock Text="{Binding FolderDateText}" Style="{StaticResource Text.Caption}" Margin="0,1,0,0" />
+                                                </StackPanel>
+                                                <Border Grid.Column="5" Style="{StaticResource Pill}" Background="{Binding BadgeTone, Converter={StaticResource TintBg}}"
+                                                        ToolTip="{Binding BadgeTip}">
+                                                    <TextBlock Text="{Binding Badge}" FontSize="12" Style="{StaticResource Text.Base}"
+                                                               Foreground="{Binding BadgeTone, Converter={StaticResource TintFg}}" />
+                                                </Border>
+                                                <TextBlock Grid.Column="6" Text="{Binding SizeText}" Style="{StaticResource Text.Secondary}" FontSize="13"
+                                                           HorizontalAlignment="Right" VerticalAlignment="Center" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ListBox.ItemTemplate>
+                                </ListBox>
+                                <TextBlock Text="Nenhum arquivo com esses filtros." Style="{StaticResource Text.Secondary}" HorizontalAlignment="Center"
+                                           VerticalAlignment="Center" Visibility="{Binding Items.Count, Converter={x:Static gui:ZeroToVisibility.Instance}}" />
+                            </Grid>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- ============ Detalhes ============ -->
+                    <Border Grid.Column="2" Style="{StaticResource Card}" Padding="0">
+                        <DockPanel>
+                        <StackPanel DockPanel.Dock="Bottom">
+                            <Border Style="{StaticResource Divider.Horizontal}" Margin="12,0" />
+                            <Button HorizontalAlignment="Right" Margin="12,10" Click="Deep_Click" IsEnabled="{Binding CanRunDeep}"
+                                    FontFamily="{StaticResource Font.Text}" FontSize="14" FontWeight="Normal"
+                                    ToolTip="Procura fotos, vídeos e documentos pela assinatura no espaço livre.">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE721;" Style="{StaticResource Text.Icon}" FontSize="14" Margin="0,0,8,0" />
+                                    <TextBlock Text="{Binding DeepButtonText}" Style="{StaticResource Text.Base}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <Grid>
+                            <StackPanel VerticalAlignment="Center" Margin="24"
+                                        Visibility="{Binding SelectedItem, Converter={x:Static gui:NullToVisibility.InvertedInstance}}">
+                                <TextBlock Text="&#xE8A5;" Style="{StaticResource Text.Icon}" FontSize="32" Foreground="{DynamicResource Brush.TextTertiary}" />
+                                <TextBlock Text="Selecione um arquivo para ver os detalhes." Style="{StaticResource Text.Secondary}" TextWrapping="Wrap"
+                                           TextAlignment="Center" Margin="0,10,0,0" />
+                            </StackPanel>
+                            <ScrollViewer VerticalScrollBarVisibility="Auto" DataContext="{Binding SelectedItem}"
+                                          Visibility="{Binding Converter={x:Static gui:NullToVisibility.Instance}}">
+                                <StackPanel Margin="16">
+                                    <Border Height="180" CornerRadius="8" Background="{DynamicResource Brush.InfoBg}" ClipToBounds="True"
+                                            BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1">
+                                        <Grid>
+                                            <Image x:Name="PreviewImage" Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" Margin="1" />
+                                            <MediaElement x:Name="PreviewVideo" Stretch="Uniform" LoadedBehavior="Manual" UnloadedBehavior="Close"
+                                                          IsMuted="True" ScrubbingEnabled="False" Visibility="Collapsed"
+                                                          MediaEnded="PreviewVideo_MediaEnded" MediaFailed="PreviewVideo_MediaFailed" />
+                                            <TextBlock x:Name="PreviewText" Style="{StaticResource Text.Caption}" HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                       TextWrapping="Wrap" TextAlignment="Center" TextTrimming="None" Margin="12" />
+                                            <TextBlock x:Name="PreviewGlyph" Text="{Binding Glyph}" FontSize="48" Style="{StaticResource Text.Icon}"
+                                                       Foreground="{DynamicResource Brush.TextTertiary}" />
+                                        </Grid>
+                                    </Border>
+
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource Text.BodyStrong}" TextWrapping="Wrap" TextTrimming="None" Margin="0,14,0,0" />
+                                    <TextBlock Text="{Binding FullPath}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" TextTrimming="None" Margin="0,2,0,0" />
+                                    <WrapPanel Margin="0,10,0,0">
+                                        <Border Style="{StaticResource Pill}" Background="{Binding BadgeTone, Converter={StaticResource TintBg}}" Margin="0,0,6,0">
+                                            <TextBlock Text="{Binding Badge}" FontSize="12" Style="{StaticResource Text.Base}"
+                                                       Foreground="{Binding BadgeTone, Converter={StaticResource TintFg}}" />
+                                        </Border>
+                                        <Border Style="{StaticResource Pill}" Background="{DynamicResource Brush.Tint.Neutral}">
+                                            <TextBlock Text="{Binding SourceText}" FontSize="12" Style="{StaticResource Text.Secondary}" />
+                                        </Border>
+                                    </WrapPanel>
+
+                                    <Border Style="{StaticResource Divider.Horizontal}" Margin="0,14" />
+                                    <TextBlock Text="Arquivo" Style="{StaticResource Text.Section}" Margin="0,0,0,8" />
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="92" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition />
+                                            <RowDefinition />
+                                            <RowDefinition />
+                                        </Grid.RowDefinitions>
+                                        <TextBlock Text="Tamanho" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding SizeText}" Style="{StaticResource Text.Base}" FontSize="13" />
+                                        <TextBlock Grid.Row="1" Text="Modificado" Style="{StaticResource Text.Caption}" Margin="0,6,0,0" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding ModifiedText}" Style="{StaticResource Text.Base}" FontSize="13" Margin="0,6,0,0" />
+                                        <TextBlock Grid.Row="2" Text="Local no disco" Style="{StaticResource Text.Caption}" Margin="0,6,0,0" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Text="{Binding LocationText}" Style="{StaticResource Text.Base}" FontSize="13" Margin="0,6,0,0" />
+                                    </Grid>
+
+                                    <Border Style="{StaticResource Divider.Horizontal}" Margin="0,14" />
+                                    <TextBlock Text="Situação" Style="{StaticResource Text.Section}" Margin="0,0,0,6" />
+                                    <TextBlock Text="{Binding StatusText}" FontSize="13" TextWrapping="Wrap" Style="{StaticResource Text.Base}" TextTrimming="None"
+                                               Foreground="{Binding StatusTone, Converter={StaticResource ToneFg}}" />
+
+                                    <StackPanel Visibility="{Binding Details.Count, Converter={x:Static gui:ZeroToVisibility.NonZero}}">
+                                        <Border Style="{StaticResource Divider.Horizontal}" Margin="0,14" />
+                                        <TextBlock Text="Observações" Style="{StaticResource Text.Section}" Margin="0,0,0,6" />
+                                        <ItemsControl ItemsSource="{Binding Details}">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <TextBlock Text="{Binding}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" TextTrimming="None" Margin="0,0,0,4" />
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                </StackPanel>
+                            </ScrollViewer>
+                        </Grid>
+                        </DockPanel>
+                    </Border>
+
+                    <!-- ============ Ação ============ -->
+                    <Border Grid.Column="2" Grid.Row="2" Style="{StaticResource Card.Raised}" Padding="16,12">
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource Button.Accent}" Padding="18,7" VerticalAlignment="Center"
+                                    IsEnabled="{Binding CanRecover}" Click="Recover_Click">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="&#xE777;" Style="{StaticResource Text.Icon}" Foreground="{DynamicResource Brush.OnAccent}" FontSize="14" Margin="0,0,8,0" />
+                                    <TextBlock Text="Recuperar" Foreground="{DynamicResource Brush.OnAccent}" />
+                                </StackPanel>
+                            </Button>
+                            <StackPanel VerticalAlignment="Center" Margin="0,0,12,0">
+                                <TextBlock Text="{Binding SelectionCountText}" Style="{StaticResource Text.BodyStrong}" FontSize="13" />
+                                <TextBlock Text="{Binding SelectionSizeText}" Style="{StaticResource Text.Caption}" Margin="0,2,0,0" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                </Grid>
+            </Grid>
+
+            <!-- ===================================================== -->
+            <!-- Página 4: resumo da recuperação                        -->
+            <!-- ===================================================== -->
+            <Grid x:Name="SummaryPage" Visibility="Collapsed" Margin="32,8,32,24">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Resultado da recuperação" Style="{StaticResource Text.Title}" />
+                    <TextBlock Text="{Binding SummaryHeadline}" Style="{StaticResource Text.BodyStrong}" Margin="0,6,0,0" />
+                    <TextBlock Text="{Binding SummaryDetail}" Style="{StaticResource Text.Secondary}" FontSize="13" TextWrapping="Wrap" TextTrimming="None" Margin="0,2,0,0" />
+                </StackPanel>
+                <ItemsControl Grid.Row="1" ItemsSource="{Binding SummaryCounts}" Margin="0,20,0,16">
+                    <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                            <UniformGrid Rows="1" />
+                        </ItemsPanelTemplate>
+                    </ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate DataType="gui:SummaryCount">
+                            <Border Style="{StaticResource Card}" Margin="0,0,8,0">
+                                <StackPanel>
+                                    <TextBlock Text="{Binding Value, StringFormat={}{0:N0}}" FontSize="28" Style="{StaticResource Text.Title}"
+                                               Foreground="{Binding Tone, Converter={StaticResource ToneFg}}" />
+                                    <TextBlock Text="{Binding Label}" Style="{StaticResource Text.Caption}" />
+                                </StackPanel>
+                            </Border>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+                <Border Grid.Row="2" Style="{StaticResource Card}" Padding="0,4">
+                    <ListBox ItemsSource="{Binding RecoveryLines}">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate DataType="gui:RecoveryLine">
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="30" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Text="{Binding Glyph}" Style="{StaticResource Text.Icon}" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="0,2,0,0"
+                                               Foreground="{Binding Tone, Converter={StaticResource ToneFg}}" />
+                                    <StackPanel Grid.Column="1">
+                                        <TextBlock Text="{Binding Name}" Style="{StaticResource Text.Base}" />
+                                        <TextBlock Text="{Binding Message}" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" TextTrimming="None" />
+                                    </StackPanel>
+                                </Grid>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                </Border>
+                <DockPanel Grid.Row="3" Margin="0,16,0,0">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource Button.Accent}" Content="Abrir pasta" Padding="20,6" Click="OpenFolder_Click" />
+                    <Button DockPanel.Dock="Right" Content="Voltar aos resultados" Margin="0,0,8,0" Click="BackToResults_Click" />
+                    <TextBlock Text="{Binding SummaryLog}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,16,0"
+                               ToolTip="{Binding SummaryLog}" />
+                </DockPanel>
+            </Grid>
+        </Grid>
+
+        <!-- ===== Diálogo de confirmação no tema ===== -->
+        <Grid x:Name="DialogLayer" Grid.RowSpan="2" Visibility="Collapsed" Background="{DynamicResource Brush.Overlay}">
+            <Grid x:Name="DialogCard" Width="520" VerticalAlignment="Center" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                <Grid.RenderTransform>
+                    <ScaleTransform x:Name="DialogScale" />
+                </Grid.RenderTransform>
+                <!-- Sombra num elemento irmão: efeito aplicado sobre o texto deixaria tudo borrado em 125%/150%. -->
+                <Border CornerRadius="8" Background="{DynamicResource Brush.Flyout}">
+                    <Border.Effect>
+                        <DropShadowEffect BlurRadius="32" ShadowDepth="8" Opacity="0.3" />
+                    </Border.Effect>
+                </Border>
+                <Border CornerRadius="8" Background="{DynamicResource Brush.Flyout}" BorderBrush="{DynamicResource Brush.BorderStrong}" BorderThickness="1">
+                <StackPanel>
+                    <StackPanel Margin="24,22,24,20">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock x:Name="DialogGlyph" Text="&#xE7BA;" FontSize="20" Style="{StaticResource Text.Icon}" Margin="0,0,10,0" />
+                            <TextBlock x:Name="DialogTitle" Style="{StaticResource Text.Subtitle}" />
+                        </StackPanel>
+                        <TextBlock x:Name="DialogMessage" Style="{StaticResource Text.Base}" TextWrapping="Wrap" TextTrimming="None" Margin="0,14,0,0" />
+                        <StackPanel x:Name="PhrasePanel" Margin="0,16,0,0">
+                            <TextBlock x:Name="PhraseLabel" Style="{StaticResource Text.Caption}" Margin="0,0,0,6" />
+                            <TextBox x:Name="PhraseBox" TextChanged="PhraseBox_TextChanged" />
+                        </StackPanel>
+                    </StackPanel>
+                    <Border Background="{DynamicResource Brush.InfoBg}" CornerRadius="0,0,8,8" BorderBrush="{DynamicResource Brush.Border}"
+                            BorderThickness="0,1,0,0" Padding="24,18">
+                        <UniformGrid Columns="2">
+                            <Button x:Name="DialogConfirm" Style="{StaticResource Button.Accent}" Margin="0,0,4,0" Click="DialogConfirm_Click" />
+                            <Button x:Name="DialogCancel" Margin="4,0,0,0" Click="DialogCancel_Click" />
+                        </UniformGrid>
+                    </Border>
+                </StackPanel>
+                </Border>
+            </Grid>
+        </Grid>
+    </Grid>
+</Window>

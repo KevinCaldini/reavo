@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <!-- WinExe: abre a interface gráfica sem janela de console. O modo console continua com a opção cli. -->
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>RecuperadorDisco</RootNamespace>
+    <AssemblyName>RecuperadorDisco</AssemblyName>
+    <StartupObject>RecuperadorDisco.EntryPoint</StartupObject>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <SatelliteResourceLanguages>pt-BR</SatelliteResourceLanguages>
+    <Version>0.1.0</Version>
+    <Product>Reavo</Product>
+    <AssemblyTitle>Reavo</AssemblyTitle>
+    <ApplicationIcon>Assets\reavo.ico</ApplicationIcon>
+    <Description>Recuperador de arquivos apagados em volumes FAT32 e NTFS (somente leitura na origem).</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\reavo.ico" />
+    <Resource Include="Assets\reavo_64.png" />
+    <None Include="Assets\reavo.svg" />
+  </ItemGroup>
+
+</Project>
