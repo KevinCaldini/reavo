@@ -1,4 +1,4 @@
-﻿# Reavo
+# Reavo
 
 O **Reavo** recupera arquivos apagados de pendrives, cartões de memória e HDs em **FAT32** e **NTFS**, no Windows 10 e 11.
 
@@ -35,12 +35,12 @@ O **Reavo** recupera arquivos apagados de pendrives, cartões de memória e HDs 
 - Confirmação ao fechar com uma análise ou recuperação em andamento, ou com resultados na tela.
 
 ## Como usar
-1. Baixe o `Reavo.exe` na página de [Releases](../../releases). Ele não precisa de instalação nem do .NET.
-2. Clique com o botão direito no arquivo → **Executar como administrador**. O Windows exige isso para ler a unidade diretamente.
+1. Baixe o `Reavo-Setup-0.1.0.exe` na página de [Releases](https://github.com/KevinCaldini/reavo/releases) e instale. O Reavo fica no menu Iniciar e pode ser desinstalado em Configurações → Aplicativos.
+2. Abra o Reavo e confirme o pedido de administrador. O Windows exige isso para ler a unidade diretamente.
 3. Escolha a unidade e o tipo de análise e clique em **Analisar**.
 4. Marque os arquivos, escolha uma pasta em **outro disco** e clique em **Recuperar**.
 
-Modo console: `Reavo.exe --cli`.
+Modo console: `Reavo.exe --cli`, na pasta de instalação.
 
 ## Requisitos
 - Windows 10 ou 11, 64 bits.
