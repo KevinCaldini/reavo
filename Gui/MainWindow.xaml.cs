@@ -190,6 +190,19 @@ public partial class MainWindow : Window
         ThemeMenu.IsOpen = true;
     }
 
+    /// <summary>Histórico de versões (a mais nova primeiro). Mantenha igual às notas das releases no GitHub.</summary>
+    private const string WhatsNewText =
+        "0.1.1\n" +
+        "• Corrigido: o pendrive ficava \"em uso\" e não ejetava depois de usar o Reavo. Agora a unidade é liberada " +
+        "dois segundos depois da última leitura, mesmo com o app aberto, e reaberta sozinha quando precisar.\n" +
+        "• Se a unidade for trocada no meio do caminho, o Reavo avisa e pede uma nova análise.\n" +
+        "• Ao fechar, o Reavo encerra por completo.\n\n" +
+        "0.1.0\n" +
+        "• Primeira versão: recuperação de arquivos apagados em FAT32 e NTFS, sempre só leitura na origem, " +
+        "com verificação do disco de destino, varredura profunda e prévia de fotos e vídeos.";
+
+    private void WhatsNew_Click(object sender, RoutedEventArgs e) =>
+        _ = _vm.ShowDialog(new DialogRequest("Novidades do Reavo", WhatsNewText, Tone.Neutral, "Fechar", null));
     private void ThemeItem_Click(object sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { Tag: string tag } && Enum.TryParse(tag, out ThemeMode mode))

@@ -2,7 +2,7 @@
 ; Compilar: ISCC.exe installer\Reavo.iss  (espera release\Reavo-<versão>\Reavo.exe)
 
 #define AppName "Reavo"
-#define AppVersion "0.1.0"
+#define AppVersion "0.1.1"
 #define AppPublisher "Kevin Caldini"
 #define AppUrl "https://github.com/KevinCaldini/reavo"
 #define SourceExe "..\release\Reavo-" + AppVersion + "\Reavo.exe"

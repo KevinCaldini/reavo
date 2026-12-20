@@ -60,6 +60,10 @@
                         <MenuItem Header="Tema: automático" Tag="Automatico" Click="ThemeItem_Click" />
                         <MenuItem Header="Tema: claro" Tag="Claro" Click="ThemeItem_Click" />
                         <MenuItem Header="Tema: escuro" Tag="Escuro" Click="ThemeItem_Click" />
+                        <Separator />
+                        <MenuItem Header="Novidades" Click="WhatsNew_Click">
+                            <MenuItem.Icon><TextBlock Text="&#xE81C;" Style="{StaticResource Text.Icon}" FontSize="14" /></MenuItem.Icon>
+                        </MenuItem>
                     </ContextMenu>
                 </Button.ContextMenu>
             </Button>
