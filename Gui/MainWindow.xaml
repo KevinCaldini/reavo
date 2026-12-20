@@ -53,20 +53,12 @@
                     </StackPanel>
                 </Border>
             </StackPanel>
-            <Button x:Name="ThemeButton" Style="{StaticResource Button.Icon}" HorizontalAlignment="Right" Content="&#xE713;"
-                    WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Configurações" Click="ThemeButton_Click">
-                <Button.ContextMenu>
-                    <ContextMenu x:Name="ThemeMenu">
-                        <MenuItem Header="Tema: automático" Tag="Automatico" Click="ThemeItem_Click" />
-                        <MenuItem Header="Tema: claro" Tag="Claro" Click="ThemeItem_Click" />
-                        <MenuItem Header="Tema: escuro" Tag="Escuro" Click="ThemeItem_Click" />
-                        <Separator />
-                        <MenuItem Header="Novidades" Click="WhatsNew_Click">
-                            <MenuItem.Icon><TextBlock Text="&#xE81C;" Style="{StaticResource Text.Icon}" FontSize="14" /></MenuItem.Icon>
-                        </MenuItem>
-                    </ContextMenu>
-                </Button.ContextMenu>
-            </Button>
+            <Grid HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
+                <Button x:Name="ThemeButton" Style="{StaticResource Button.Icon}" Content="&#xE713;"
+                        WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Configurações" Click="Settings_Click" />
+                <Ellipse x:Name="UpdateDot" Width="8" Height="8" Fill="{DynamicResource Brush.AccentFill}" IsHitTestVisible="False"
+                         HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,6,6,0" Visibility="Collapsed" />
+            </Grid>
         </Grid>
 
         <Grid Grid.Row="1" ClipToBounds="True">
@@ -583,6 +575,164 @@
                     <TextBlock Text="{Binding SummaryLog}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" Margin="0,0,16,0"
                                ToolTip="{Binding SummaryLog}" />
                 </DockPanel>
+            </Grid>
+
+            <!-- ===================================================== -->
+            <!-- Configurações                                          -->
+            <!-- ===================================================== -->
+            <Grid x:Name="SettingsPage" Visibility="Collapsed">
+                <ScrollViewer x:Name="SettingsScroll" VerticalScrollBarVisibility="Auto" gui:SmoothScroll.IsEnabled="True">
+                    <StackPanel MaxWidth="820" Margin="32,8,32,32">
+                        <DockPanel>
+                            <Button Style="{StaticResource Button.Icon}" Content="&#xE72B;" ToolTip="Voltar" Click="SettingsBack_Click" Margin="-8,0,8,0" />
+                            <TextBlock Text="Configurações" Style="{StaticResource Text.Title}" VerticalAlignment="Center" />
+                        </DockPanel>
+
+                        <!-- Atualizações -->
+                        <TextBlock Text="Atualizações" Style="{StaticResource SettingGroup}" />
+                        <Border Style="{StaticResource SettingRow}">
+                            <DockPanel>
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+                                    <Button x:Name="ReleasePageButton" Click="ReleasePage_Click" Margin="0,0,8,0" Visibility="Collapsed">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Text="&#xE8A7;" Style="{StaticResource Text.Icon}" FontSize="14" Margin="0,0,8,0" />
+                                            <TextBlock Text="Ver no GitHub" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="UpdateButton" Click="Update_Click" MinWidth="190">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock x:Name="UpdateButtonGlyph" Text="&#xE72C;" Style="{StaticResource Text.Icon}" FontSize="14" Margin="0,0,8,0" />
+                                            <TextBlock x:Name="UpdateButtonText" Text="Procurar atualizações" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                                <Grid Width="40" Height="40" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="0,0,8,0">
+                                    <Image Source="/RecuperadorDisco;component/Assets/reavo_64.png" Width="32" Height="32" RenderOptions.BitmapScalingMode="HighQuality" />
+                                </Grid>
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock x:Name="UpdateTitle" Text="Reavo" Style="{StaticResource Text.BodyStrong}" />
+                                    <TextBlock x:Name="UpdateStatus" Style="{StaticResource Text.Caption}" TextWrapping="Wrap" Margin="0,2,0,0" />
+                                    <ProgressBar x:Name="UpdateProgress" Height="3" Margin="0,8,0,0" Maximum="1" Visibility="Collapsed" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource SettingRow}">
+                            <DockPanel>
+                                <CheckBox x:Name="AutoUpdateToggle" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center"
+                                          Click="AutoUpdate_Click" />
+                                <TextBlock Text="&#xE895;" Style="{StaticResource SettingGlyph}" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Procurar atualizações ao abrir" Style="{StaticResource Text.Base}" />
+                                    <TextBlock Text="Um ponto azul aparece na engrenagem quando há versão nova." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Aparência -->
+                        <TextBlock Text="Aparência" Style="{StaticResource SettingGroup}" />
+                        <Border Style="{StaticResource SettingRow}">
+                            <DockPanel>
+                                <ComboBox x:Name="ThemeCombo" DockPanel.Dock="Right" Width="200" Height="34" VerticalAlignment="Center"
+                                          SelectionChanged="ThemeCombo_SelectionChanged">
+                                    <ComboBoxItem Content="Automático" Tag="Automatico" />
+                                    <ComboBoxItem Content="Claro" Tag="Claro" />
+                                    <ComboBoxItem Content="Escuro" Tag="Escuro" />
+                                </ComboBox>
+                                <TextBlock Text="&#xE790;" Style="{StaticResource SettingGlyph}" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Tema" Style="{StaticResource Text.Base}" />
+                                    <TextBlock Text="Automático segue o tema do Windows." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Recuperação -->
+                        <TextBlock Text="Recuperação" Style="{StaticResource SettingGroup}" />
+                        <Border Style="{StaticResource SettingRow}">
+                            <DockPanel>
+                                <CheckBox x:Name="KeepFoldersToggle" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center"
+                                          Click="KeepFolders_Click" />
+                                <TextBlock Text="&#xE8B7;" Style="{StaticResource SettingGlyph}" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Recriar as pastas de origem" Style="{StaticResource Text.Base}" />
+                                    <TextBlock Text="Arquivos de pastas diferentes com o mesmo nome não se misturam." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource SettingRow}">
+                            <DockPanel>
+                                <ComboBox x:Name="ConflictCombo" DockPanel.Dock="Right" Width="200" Height="34" VerticalAlignment="Center"
+                                          SelectionChanged="ConflictCombo_SelectionChanged">
+                                    <ComboBoxItem Content="Renomear" />
+                                    <ComboBoxItem Content="Pular" />
+                                </ComboBox>
+                                <TextBlock Text="&#xE8AC;" Style="{StaticResource SettingGlyph}" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Se o nome já existir no destino" Style="{StaticResource Text.Base}" />
+                                    <TextBlock Text="Renomear grava como foto_1.jpg; pular deixa o arquivo existente como está." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <Border Style="{StaticResource SettingRow}">
+                            <DockPanel>
+                                <CheckBox x:Name="VideoPreviewToggle" DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" VerticalAlignment="Center"
+                                          Click="VideoPreview_Click" />
+                                <TextBlock Text="&#xE714;" Style="{StaticResource SettingGlyph}" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Prévia de vídeos curtos" Style="{StaticResource Text.Base}" />
+                                    <TextBlock Text="Toca vídeos de até 30 MB sem som no painel de detalhes." Style="{StaticResource Text.Caption}" TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+
+                        <!-- Notas de atualização -->
+                        <TextBlock Text="Notas de atualização" Style="{StaticResource SettingGroup}" />
+                        <ItemsControl x:Name="NotesList">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate DataType="gui:VersionNote">
+                                    <Border Style="{StaticResource SettingRow}" Padding="16,14">
+                                        <StackPanel>
+                                            <DockPanel>
+                                                <TextBlock DockPanel.Dock="Right" Text="{Binding Date}" Style="{StaticResource Text.Caption}" VerticalAlignment="Center" />
+                                                <TextBlock Style="{StaticResource Text.BodyStrong}">
+                                                    <Run Text="Versão" /> <Run Text="{Binding Version, Mode=OneWay}" />
+                                                </TextBlock>
+                                            </DockPanel>
+                                            <ItemsControl ItemsSource="{Binding Items}" Margin="0,8,0,0">
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate>
+                                                        <DockPanel Margin="0,3,0,0">
+                                                            <TextBlock Text="•" Style="{StaticResource Text.Secondary}" Margin="2,0,10,0" />
+                                                            <TextBlock Text="{Binding}" Style="{StaticResource Text.Secondary}" TextWrapping="Wrap" />
+                                                        </DockPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </StackPanel>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+
+                        <!-- Sobre -->
+                        <TextBlock Text="Sobre" Style="{StaticResource SettingGroup}" />
+                        <Border Style="{StaticResource SettingRow}">
+                            <DockPanel>
+                                <Button DockPanel.Dock="Right" Click="Repo_Click" VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="&#xE8A7;" Style="{StaticResource Text.Icon}" FontSize="14" Margin="0,0,8,0" />
+                                        <TextBlock Text="Abrir no GitHub" />
+                                    </StackPanel>
+                                </Button>
+                                <TextBlock Text="&#xE946;" Style="{StaticResource SettingGlyph}" />
+                                <StackPanel VerticalAlignment="Center" Margin="0,0,16,0">
+                                    <TextBlock Text="Código aberto, licença MIT" Style="{StaticResource Text.Base}" />
+                                    <TextBlock Text="github.com/KevinCaldini/reavo" Style="{StaticResource Text.Caption}" />
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                    </StackPanel>
+                </ScrollViewer>
             </Grid>
         </Grid>
 

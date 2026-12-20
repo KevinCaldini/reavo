@@ -1,4 +1,6 @@
-﻿using System.ComponentModel;
+﻿using System.Diagnostics;
+using System.Net.Http;
+using System.ComponentModel;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
@@ -27,8 +29,10 @@ public partial class MainWindow : Window
         DataContext = _vm;
         _current = HomePage;
         _vm.ShowDialog = ShowDialogAsync;
+        _vm.KeepFolders = AppSettings.Current.KeepFolders;
+        _vm.ConflictIndex = AppSettings.Current.ConflictIndex;
         _vm.PropertyChanged += OnViewModelChanged;
-        Loaded += async (_, _) => { CleanPreviewFolder(); await _vm.LoadDrivesAsync(); };
+        Loaded += async (_, _) => { CleanPreviewFolder(); _ = CheckUpdatesOnStartAsync(); await _vm.LoadDrivesAsync(); };
         Closing += OnClosing;
         ThemeManager.ThemeChanged += (_, _) => _vm.RefreshTheme();
         StateChanged += (_, _) => UpdateWindowState();
@@ -96,6 +100,13 @@ public partial class MainWindow : Window
         bool forward = page >= _currentPage;
         _currentPage = page;
         if (ReferenceEquals(target, _current)) return;
+        if (_settingsOpen)
+        {
+            // Configurações abertas: troca a página de trás sem animação; ela aparece ao voltar.
+            if (_current is not null) _current.Visibility = Visibility.Collapsed;
+            _current = target;
+            return;
+        }
         PageTransition.Show(_current, target, forward);
         _current = target;
     }
@@ -181,34 +192,192 @@ public partial class MainWindow : Window
         if (dialog.ShowDialog(this) == true) _vm.Destination = dialog.FolderName;
     }
 
-    private void ThemeButton_Click(object sender, RoutedEventArgs e)
+    // ------------------------------------------------------------------
+    // Configurações: tela própria com deslize (entra pela direita, volta pela esquerda)
+    // ------------------------------------------------------------------
+
+    private bool _settingsOpen;
+    private bool _loadingSettings;
+    private Updater.UpdateInfo? _available;
+    private CancellationTokenSource? _updateCts;
+
+    private void Settings_Click(object sender, RoutedEventArgs e)
     {
-        foreach (MenuItem item in ThemeMenu.Items.OfType<MenuItem>())
-            item.IsChecked = item.Tag is string tag && tag == ThemeManager.Mode.ToString();
-        ThemeMenu.PlacementTarget = ThemeButton;
-        ThemeMenu.Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom;
-        ThemeMenu.IsOpen = true;
+        if (_settingsOpen) { CloseSettings(); return; }
+        _loadingSettings = true;
+        AppSettings cfg = AppSettings.Current;
+        ThemeCombo.SelectedIndex = (int)ThemeManager.Mode;
+        AutoUpdateToggle.IsChecked = cfg.CheckUpdatesOnStart;
+        KeepFoldersToggle.IsChecked = cfg.KeepFolders;
+        ConflictCombo.SelectedIndex = cfg.ConflictIndex;
+        VideoPreviewToggle.IsChecked = cfg.VideoPreview;
+        NotesList.ItemsSource ??= ReleaseHistory.Notes;
+        _loadingSettings = false;
+        RefreshUpdateRow();
+
+        _settingsOpen = true;
+        SettingsScroll.ScrollToTop();
+        PageTransition.Show(_current, SettingsPage, forward: true);
     }
 
-    /// <summary>Histórico de versões (a mais nova primeiro). Mantenha igual às notas das releases no GitHub.</summary>
-    private const string WhatsNewText =
-        "0.1.1\n" +
-        "• Corrigido: o pendrive ficava \"em uso\" e não ejetava depois de usar o Reavo. Agora a unidade é liberada " +
-        "dois segundos depois da última leitura, mesmo com o app aberto, e reaberta sozinha quando precisar.\n" +
-        "• Se a unidade for trocada no meio do caminho, o Reavo avisa e pede uma nova análise.\n" +
-        "• Ao fechar, o Reavo encerra por completo.\n\n" +
-        "0.1.0\n" +
-        "• Primeira versão: recuperação de arquivos apagados em FAT32 e NTFS, sempre só leitura na origem, " +
-        "com verificação do disco de destino, varredura profunda e prévia de fotos e vídeos.";
+    private void SettingsBack_Click(object sender, RoutedEventArgs e) => CloseSettings();
 
-    private void WhatsNew_Click(object sender, RoutedEventArgs e) =>
-        _ = _vm.ShowDialog(new DialogRequest("Novidades do Reavo", WhatsNewText, Tone.Neutral, "Fechar", null));
-    private void ThemeItem_Click(object sender, RoutedEventArgs e)
+    private void CloseSettings()
     {
-        if (sender is MenuItem { Tag: string tag } && Enum.TryParse(tag, out ThemeMode mode))
-            ThemeManager.SetMode(mode);
+        if (!_settingsOpen) return;
+        _settingsOpen = false;
+        if (_current is not null) PageTransition.Show(SettingsPage, _current, forward: false);
     }
 
+    private void ThemeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettings || ThemeCombo.SelectedItem is not ComboBoxItem { Tag: string tag }) return;
+        if (Enum.TryParse(tag, out ThemeMode mode) && mode != ThemeManager.Mode) ThemeManager.SetMode(mode);
+    }
+
+    private void AutoUpdate_Click(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.CheckUpdatesOnStart = AutoUpdateToggle.IsChecked == true;
+        AppSettings.Current.Save();
+    }
+
+    private void KeepFolders_Click(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.KeepFolders = KeepFoldersToggle.IsChecked == true;
+        AppSettings.Current.Save();
+        _vm.KeepFolders = AppSettings.Current.KeepFolders;
+    }
+
+    private void ConflictCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (_loadingSettings || ConflictCombo.SelectedIndex < 0) return;
+        AppSettings.Current.ConflictIndex = ConflictCombo.SelectedIndex;
+        AppSettings.Current.Save();
+        _vm.ConflictIndex = ConflictCombo.SelectedIndex;
+    }
+
+    private void VideoPreview_Click(object sender, RoutedEventArgs e)
+    {
+        AppSettings.Current.VideoPreview = VideoPreviewToggle.IsChecked == true;
+        AppSettings.Current.Save();
+    }
+
+    private static void OpenUrl(string url)
+    {
+        try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); }
+        catch (System.ComponentModel.Win32Exception) { }
+    }
+
+    private void Repo_Click(object sender, RoutedEventArgs e) => OpenUrl(Updater.RepoUrl);
+    private void ReleasePage_Click(object sender, RoutedEventArgs e) => OpenUrl(_available?.PageUrl ?? Updater.RepoUrl + "/releases");
+
+    private void RefreshUpdateRow(string? status = null)
+    {
+        UpdateTitle.Text = $"Reavo {Updater.CurrentVersionText}";
+        bool hasNew = _available is not null;
+        UpdateDot.Visibility = hasNew ? Visibility.Visible : Visibility.Collapsed;
+        ThemeButton.ToolTip = hasNew ? $"Configurações · versão {_available!.Version.ToString(3)} disponível" : "Configurações";
+        ReleasePageButton.Visibility = hasNew ? Visibility.Visible : Visibility.Collapsed;
+        UpdateButtonText.Text = hasNew ? "Baixar e instalar" : "Procurar atualizações";
+        UpdateButtonGlyph.Text = hasNew ? "\uE896" : "\uE72C";
+        if (hasNew)
+        {
+            UpdateButton.SetResourceReference(StyleProperty, "Button.Accent");
+            UpdateButtonGlyph.SetResourceReference(TextBlock.ForegroundProperty, "Brush.OnAccent");
+            UpdateButtonText.SetResourceReference(TextBlock.ForegroundProperty, "Brush.OnAccent");
+        }
+        else
+        {
+            UpdateButton.ClearValue(StyleProperty);
+            UpdateButtonGlyph.ClearValue(TextBlock.ForegroundProperty);
+            UpdateButtonText.ClearValue(TextBlock.ForegroundProperty);
+        }
+        UpdateStatus.Text = status ?? (hasNew
+            ? $"A versão {_available!.Version.ToString(3)} está disponível."
+            : "Procure a versão mais nova publicada no GitHub.");
+    }
+
+    /// <summary>Ao abrir: procura em silêncio; com versão nova, só acende o ponto na engrenagem.</summary>
+    private async Task CheckUpdatesOnStartAsync()
+    {
+        if (!AppSettings.Current.CheckUpdatesOnStart) return;
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(3));
+            var latest = await Updater.GetLatestAsync(CancellationToken.None);
+            if (latest is not null && latest.Version > Updater.CurrentVersion)
+            {
+                _available = latest;
+                RefreshUpdateRow();
+            }
+        }
+        catch (Exception)
+        {
+            // Sem internet ou GitHub fora do ar: tenta de novo na próxima vez.
+        }
+    }
+
+    private async void Update_Click(object sender, RoutedEventArgs e)
+    {
+        if (_updateCts is not null) return;
+        _updateCts = new CancellationTokenSource();
+        UpdateButton.IsEnabled = false;
+        try
+        {
+            if (_available is null)
+            {
+                UpdateStatus.Text = "Procurando atualizações…";
+                var latest = await Updater.GetLatestAsync(_updateCts.Token);
+                if (latest is not null && latest.Version > Updater.CurrentVersion) _available = latest;
+                RefreshUpdateRow(_available is null ? $"Você já está com a versão mais recente. Verificado às {DateTime.Now:HH:mm}." : null);
+                return;
+            }
+
+            if (_vm.IsBusy)
+            {
+                UpdateStatus.Text = "Espere a análise ou a recuperação terminar para atualizar.";
+                return;
+            }
+            if (_vm.HasResultsOnScreen && !await ShowDialogAsync(new DialogRequest("Instalar a atualização?",
+                    "O Reavo vai fechar para instalar a versão nova, e os arquivos encontrados nesta tela serão descartados.",
+                    Tone.Warning, "Instalar", "Cancelar")))
+                return;
+
+            UpdateProgress.Value = 0;
+            UpdateProgress.Visibility = Visibility.Visible;
+            UpdateStatus.Text = $"Baixando a versão {_available.Version.ToString(3)}…";
+            string installer = await Updater.DownloadAsync(_available,
+                new Progress<double>(v => { UpdateProgress.Value = v; UpdateStatus.Text = $"Baixando a versão {_available.Version.ToString(3)}… {v:P0}"; }),
+                _updateCts.Token);
+            UpdateStatus.Text = "Abrindo o instalador…";
+            try
+            {
+                Process.Start(new ProcessStartInfo(installer) { UseShellExecute = true });
+            }
+            catch (System.ComponentModel.Win32Exception)
+            {
+                UpdateProgress.Visibility = Visibility.Collapsed;
+                RefreshUpdateRow("A instalação foi cancelada. Clique de novo quando quiser instalar.");
+                return;
+            }
+            _closeConfirmed = true;
+            _previewCts?.Cancel();
+            StopVideo();
+            _vm.Shutdown();
+            Close();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or IOException or System.Text.Json.JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            UpdateProgress.Visibility = Visibility.Collapsed;
+            RefreshUpdateRow("Não foi possível falar com o GitHub agora. Confira a internet e tente de novo.");
+        }
+        finally
+        {
+            _updateCts?.Dispose();
+            _updateCts = null;
+            UpdateButton.IsEnabled = true;
+        }
+    }
     // ------------------------------------------------------------------
     // Pré-visualização: lê o arquivo do disco de origem para a memória e decodifica.
     // Nada é gravado e nenhum arquivo fica aberto/travado.
@@ -223,7 +392,7 @@ public partial class MainWindow : Window
         PreviewGlyph.Visibility = Visibility.Visible;
 
         if (_vm.SelectedItem is not { } item || _vm.Session is not { } session) return;
-        if (item.CanPreviewVideo)
+        if (item.CanPreviewVideo && AppSettings.Current.VideoPreview)
         {
             await PreviewVideoAsync(item, session);
             return;
