@@ -24,6 +24,9 @@ public static class EntryPoint
         }
 
         var app = new App();
-        return app.Run(new MainWindow());
+        int code = app.Run(new MainWindow());
+        // Encerra de fato: nenhuma tarefa de leitura em segundo plano pode manter o processo (e a unidade) presos.
+        Environment.Exit(code);
+        return code;
     }
 }

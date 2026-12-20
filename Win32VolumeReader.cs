@@ -147,8 +147,16 @@ public sealed class Win32VolumeReader : IDisposable
     /// <summary>Limite de uma única leitura para evitar alocações gigantes.</summary>
     public const int MaxSingleReadBytes = 8 * 1024 * 1024;
 
-    private readonly SafeFileHandle _handle;
+    /// <summary>
+    /// Sem leituras por este tempo, o handle do volume é fechado para o Windows conseguir ejetar a unidade.
+    /// A próxima leitura reabre sozinha (sempre só leitura) e confere se ainda é o mesmo volume.
+    /// </summary>
+    public static readonly TimeSpan IdleRelease = TimeSpan.FromSeconds(2);
+
+    private SafeFileHandle? _handle;
     private readonly object _sync = new();
+    private readonly System.Threading.Timer _idleTimer;
+    private byte[]? _bootSignature;
     private bool _disposed;
 
     public char DriveLetter { get; }
@@ -162,6 +170,69 @@ public sealed class Win32VolumeReader : IDisposable
         _handle = handle;
         DriveLetter = letter;
         DevicePath = devicePath;
+        _idleTimer = new System.Threading.Timer(_ => ReleaseIfIdle(), null, System.Threading.Timeout.Infinite, System.Threading.Timeout.Infinite);
+    }
+
+    private static SafeFileHandle OpenHandle(char letter, string path)
+    {
+        SafeFileHandle handle = NativeMethods.CreateFileW(
+            path,
+            NativeMethods.GENERIC_READ,
+            NativeMethods.FILE_SHARE_READ | NativeMethods.FILE_SHARE_WRITE,
+            IntPtr.Zero,
+            NativeMethods.OPEN_EXISTING,
+            NativeMethods.FILE_ATTRIBUTE_NORMAL,
+            IntPtr.Zero);
+
+        if (handle.IsInvalid)
+        {
+            int err = Marshal.GetLastWin32Error();
+            handle.Dispose();
+            throw new VolumeAccessException(Win32ErrorText.Describe(err, $"Não foi possível abrir a unidade {letter}:"), err);
+        }
+        return handle;
+    }
+
+    /// <summary>Fecha o handle agora (ex.: ao voltar para o início ou fechar). Leituras futuras reabrem.</summary>
+    public void ReleaseHandle()
+    {
+        lock (_sync)
+        {
+            _handle?.Dispose();
+            _handle = null;
+        }
+    }
+
+    private void ReleaseIfIdle()
+    {
+        // TryEnter: se uma leitura está em andamento, ela mesma reagenda o fechamento ao terminar.
+        if (!System.Threading.Monitor.TryEnter(_sync)) return;
+        try
+        {
+            _handle?.Dispose();
+            _handle = null;
+        }
+        finally { System.Threading.Monitor.Exit(_sync); }
+    }
+
+    /// <summary>Handle aberto para a leitura atual; reabre se foi liberado e confere o setor de boot.</summary>
+    private SafeFileHandle EnsureHandle()
+    {
+        if (_handle is { IsClosed: false }) return _handle;
+        SafeFileHandle handle = OpenHandle(DriveLetter, DevicePath);
+        if (_bootSignature is not null)
+        {
+            byte[] check = new byte[_bootSignature.Length];
+            int got = ReadRaw(handle, 0, check, check.Length);
+            if (got < check.Length || !check.AsSpan().SequenceEqual(_bootSignature))
+            {
+                handle.Dispose();
+                throw new VolumeAccessException(
+                    $"A unidade {DriveLetter}: foi trocada ou removida. Volte ao início e analise de novo.", Win32ErrorText.ERROR_INVALID_DRIVE);
+            }
+        }
+        _handle = handle;
+        return handle;
     }
 
     /// <summary>Converte "E", "e:", "E:\" em 'E'. Retorna null se inválido.</summary>
@@ -183,23 +254,7 @@ public sealed class Win32VolumeReader : IDisposable
             throw new VolumeAccessException($"Letra de unidade inválida: \"{driveLetter}\".", Win32ErrorText.ERROR_INVALID_DRIVE);
 
         string path = $@"\\.\{letter}:";
-        SafeFileHandle handle = NativeMethods.CreateFileW(
-            path,
-            NativeMethods.GENERIC_READ,
-            NativeMethods.FILE_SHARE_READ | NativeMethods.FILE_SHARE_WRITE,
-            IntPtr.Zero,
-            NativeMethods.OPEN_EXISTING,
-            NativeMethods.FILE_ATTRIBUTE_NORMAL,
-            IntPtr.Zero);
-
-        if (handle.IsInvalid)
-        {
-            int err = Marshal.GetLastWin32Error();
-            handle.Dispose();
-            throw new VolumeAccessException(Win32ErrorText.Describe(err, $"Não foi possível abrir a unidade {letter}:"), err);
-        }
-
-        return new Win32VolumeReader(handle, letter, path);
+        return new Win32VolumeReader(OpenHandle(letter, path), letter, path);
     }
 
     /// <summary>Define o tamanho de setor lido do BPB (potência de 2 entre 512 e 4096).</summary>
@@ -217,6 +272,7 @@ public sealed class Win32VolumeReader : IDisposable
         int got = ReadAligned(0, buffer, BootstrapReadSize);
         if (got < 512)
             throw new VolumeAccessException("Não foi possível ler o setor de boot do volume.", Win32ErrorText.ERROR_HANDLE_EOF);
+        lock (_sync) _bootSignature ??= buffer.AsSpan(0, 512).ToArray();
         if (got < buffer.Length) Array.Resize(ref buffer, got);
         return buffer;
     }
@@ -259,7 +315,11 @@ public sealed class Win32VolumeReader : IDisposable
     /// </summary>
     private int ReadAligned(long alignedOffset, byte[] buffer, int count)
     {
-        lock (_sync) return ReadAlignedCore(alignedOffset, buffer, count);
+        lock (_sync)
+        {
+            try { return ReadAlignedCore(alignedOffset, buffer, count); }
+            finally { if (!_disposed) _idleTimer.Change(IdleRelease, System.Threading.Timeout.InfiniteTimeSpan); }
+        }
     }
 
     private int ReadAlignedCore(long alignedOffset, byte[] buffer, int count)
@@ -267,8 +327,12 @@ public sealed class Win32VolumeReader : IDisposable
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (alignedOffset % SectorSize != 0 || count % SectorSize != 0)
             throw new InvalidOperationException("Leitura desalinhada ao setor (erro interno).");
+        return ReadRaw(EnsureHandle(), alignedOffset, buffer, count);
+    }
 
-        if (!NativeMethods.SetFilePointerEx(_handle, alignedOffset, out _, NativeMethods.FILE_BEGIN))
+    private static int ReadRaw(SafeFileHandle handle, long alignedOffset, byte[] buffer, int count)
+    {
+        if (!NativeMethods.SetFilePointerEx(handle, alignedOffset, out _, NativeMethods.FILE_BEGIN))
         {
             int err = Marshal.GetLastWin32Error();
             throw new VolumeAccessException(Win32ErrorText.Describe(err, $"Falha ao posicionar a leitura no byte {alignedOffset:N0}"), err);
@@ -281,7 +345,7 @@ public sealed class Win32VolumeReader : IDisposable
             int total = 0;
             while (total < count)
             {
-                if (!NativeMethods.ReadFile(_handle, basePtr + total, (uint)(count - total), out uint read, IntPtr.Zero))
+                if (!NativeMethods.ReadFile(handle, basePtr + total, (uint)(count - total), out uint read, IntPtr.Zero))
                 {
                     int err = Marshal.GetLastWin32Error();
                     if (err == Win32ErrorText.ERROR_HANDLE_EOF) break;
@@ -304,7 +368,9 @@ public sealed class Win32VolumeReader : IDisposable
         {
             if (_disposed) return;
             _disposed = true;
-            _handle.Dispose();
+            _idleTimer.Dispose();
+            _handle?.Dispose();
+            _handle = null;
         }
     }
 }
