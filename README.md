@@ -1,6 +1,24 @@
-# Reavo
+<p align="center"><img src="docs/reavo.png" width="96" alt="Reavo"></p>
 
-O **Reavo** recupera arquivos apagados de pendrives, cartões de memória e HDs em **FAT32** e **NTFS**, no Windows 10 e 11.
+<h1 align="center">Reavo</h1>
+<p align="center">Recupera arquivos apagados de pendrives, cartões de memória e HDs em <b>FAT32</b> e <b>NTFS</b>, no Windows 10 e 11. A unidade de origem é aberta somente para leitura.</p>
+
+<p align="center"><img src="docs/telas/resultados.jpg" width="900" alt="Reavo: arquivos encontrados, com prévia e situação de cada um"></p>
+
+## Telas
+
+<table>
+<tr>
+<td width="50%"><img src="docs/telas/inicio.jpg" alt="Escolher a unidade e o tipo de análise"><br><b>Início</b>: escolha a unidade e o tipo de análise.</td>
+<td width="50%"><img src="docs/telas/varredura.jpg" alt="Varredura profunda"><br><b>Varredura profunda</b>: acha fotos, vídeos, PDFs e documentos pela assinatura.</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/telas/destino.jpg" alt="Aviso de destino na mesma partição"><br><b>Destino seguro</b>: avisa quando a pasta fica no mesmo disco da origem.</td>
+<td width="50%"><img src="docs/telas/relatorio.jpg" alt="Resultado da recuperação"><br><b>Resultado</b>: contagem exata e o que aconteceu com cada arquivo.</td>
+</tr>
+</table>
+
+<sub>Imagens com dados fictícios.</sub>
 
 ## Segurança em primeiro lugar
 - **A unidade de origem é aberta somente para leitura.** O Reavo nunca grava nada nela.
