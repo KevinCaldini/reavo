@@ -72,3 +72,7 @@ dotnet publish -c Release -r win-x64 --self-contained true -p:PublishSingleFile=
 ```
 
 O projeto se chama `RecuperadorDisco` internamente. O executável gerado (`RecuperadorDisco.exe`) é distribuído como `Reavo.exe`.
+
+## Licença
+
+[MIT](LICENSE)
